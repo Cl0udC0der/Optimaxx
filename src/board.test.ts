@@ -10,11 +10,11 @@ const timer = newTimer({ screenId: "a", col: 1, w: 2 });
 
 test("a saved board reads back the same, including a running timer", () => {
   const board = { screens, timers: [toggle(timer, 1000)], activeId: "b" };
-  expect(parseBoard(JSON.stringify(board))).toEqual(board);
+  expect(parseBoard(board)).toEqual(board);
 });
 
 test("missing or unreadable data falls back to the defaults", () => {
-  for (const bad of [null, "", "{oops", "null", "[]", '{"screens":[],"timers":[]}'])
+  for (const bad of [null, undefined, "", 7, [], {}, { screens: [], timers: [] }])
     expect(parseBoard(bad)).toBeNull();
 });
 
@@ -24,7 +24,7 @@ test("damaged and orphaned timers are dropped, and the active screen is repaired
     timers: [timer, { ...timer, w: undefined }, { ...timer, screenId: "gone" }, 7],
     activeId: "gone",
   };
-  expect(parseBoard(JSON.stringify(board))).toEqual({ screens, timers: [timer], activeId: "a" });
+  expect(parseBoard(board)).toEqual({ screens, timers: [timer], activeId: "a" });
 });
 
 test("a copy keeps the layout but starts fresh", () => {

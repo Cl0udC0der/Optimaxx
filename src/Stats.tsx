@@ -45,6 +45,9 @@ export function Stats(props: { habits: Habit[]; logs: Logs; focus: FocusLog; tod
                 })}
             </tbody>
           </table>
+          {!props.habits.some((h) => !h.archived) && (
+            <p className="empty">No habits yet. Add them on the Home page.</p>
+          )}
         </div>
       </Tile>
       <Tile

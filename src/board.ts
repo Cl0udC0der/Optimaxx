@@ -14,10 +14,8 @@ export interface Board {
   activeId: string;
 }
 
-const KEY = "optimaxx.board.v1";
-
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
-const isCount = (v: unknown, min: number) => Number.isInteger(v) && (v as number) >= min;
+export const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
+export const isCount = (v: unknown, min: number): v is number => Number.isInteger(v) && (v as number) >= min;
 
 function isScreen(v: unknown): v is Screen {
   return isObject(v) && typeof v.id === "string" && typeof v.title === "string";
@@ -37,37 +35,15 @@ function isTimer(v: unknown): v is Timer {
   );
 }
 
-/** Reads saved text. Damaged timers are dropped, so bad data can't blank the page. */
-export function parseBoard(text: string | null): Board | null {
-  if (!text) return null;
-  try {
-    const raw: unknown = JSON.parse(text);
-    if (!isObject(raw) || !Array.isArray(raw.screens) || !Array.isArray(raw.timers)) return null;
-    const screens = raw.screens.filter(isScreen);
-    if (screens.length === 0) return null;
-    const ids = new Set(screens.map((s) => s.id));
-    const timers = raw.timers.filter(isTimer).filter((t) => ids.has(t.screenId));
-    const activeId = ids.has(raw.activeId as string) ? (raw.activeId as string) : screens[0].id;
-    return { screens, timers, activeId };
-  } catch {
-    return null;
-  }
-}
-
-export function loadBoard(): Board | null {
-  try {
-    return parseBoard(localStorage.getItem(KEY));
-  } catch {
-    return null; // storage can be switched off in the browser
-  }
-}
-
-export function saveBoard(board: Board): void {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(board));
-  } catch (error) {
-    console.error("Couldn't save the timer screens", error);
-  }
+/** Damaged timers are dropped, so bad data can't blank the page. Null if there's no usable screen. */
+export function parseBoard(raw: unknown): Board | null {
+  if (!isObject(raw) || !Array.isArray(raw.screens) || !Array.isArray(raw.timers)) return null;
+  const screens = raw.screens.filter(isScreen);
+  if (screens.length === 0) return null;
+  const ids = new Set(screens.map((s) => s.id));
+  const timers = raw.timers.filter(isTimer).filter((t) => ids.has(t.screenId));
+  const activeId = ids.has(raw.activeId as string) ? (raw.activeId as string) : screens[0].id;
+  return { screens, timers, activeId };
 }
 
 /** Same layout and settings on another screen, with every timer back at its start. */

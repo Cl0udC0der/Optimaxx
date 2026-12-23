@@ -1,5 +1,3 @@
-// PROTOTYPE: sample data and in-memory rules only. Nothing here is persisted or synced.
-
 import type { Rect } from "./layout";
 
 export type Phase = "focus" | "short" | "long";
@@ -41,6 +39,17 @@ export interface Task {
 
 /** date -> habit id -> value */
 export type Logs = Record<string, Record<string, number>>;
+/** One finished focus phase. */
+export interface Session {
+  id: string;
+  timerId: string;
+  /** The timer's name at the time, so history survives renaming or deleting it. */
+  timerName: string;
+  /** Timestamp in milliseconds. */
+  endedAt: number;
+  minutes: number;
+}
+
 /** date -> focus minutes */
 export type FocusLog = Record<string, number>;
 
@@ -174,84 +183,38 @@ export function habitStats(h: Habit, today: string, logs: Logs) {
   return { current: run, best, rate: due30 ? Math.round((done30 / due30) * 100) : null };
 }
 
-// ---------- sample data ----------
+// ---------- focus history ----------
 
-/** Deterministic random numbers, so the fake history looks the same on every load. */
-function rng(seed: number) {
-  return () => {
-    seed = (seed + 0x6d2b79f5) | 0;
-    let x = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
-    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
-  };
+export function minutesByDay(sessions: Session[]): FocusLog {
+  const log: FocusLog = {};
+  for (const s of sessions) {
+    const day = dateKey(new Date(s.endedAt));
+    log[day] = (log[day] ?? 0) + s.minutes;
+  }
+  return log;
 }
 
-export function sampleData(today: string) {
-  const habit = (id: string, name: string, target: number, days: number[], ago: number): Habit => ({
-    id,
-    name,
-    kind: target > 1 ? "count" : "binary",
-    target,
-    days,
-    createdOn: addDays(today, -ago),
-    archived: false,
-  });
-  const habits = [
-    habit("water", "Drink water", 8, EVERY_DAY, 364),
-    habit("read", "Read", 1, EVERY_DAY, 364),
-    habit("train", "Workout", 1, [1, 3, 5], 250),
-    habit("deep", "Deep work", 4, [1, 2, 3, 4, 5], 120),
-  ];
+// ---------- first visit ----------
 
-  const rand = rng(7);
-  const logs: Logs = {};
-  const focus: FocusLog = {};
-  for (let i = 364; i >= 1; i--) {
-    const day = addDays(today, -i);
-    const mood = 0.62 + 0.25 * Math.sin(i / 23);
-    logs[day] = {};
-    for (const h of habits) {
-      if (!isScheduled(h, day)) continue;
-      logs[day][h.id] = rand() < mood ? h.target : Math.floor(rand() * h.target);
-    }
-    const weekend = [0, 6].includes(parseKey(day).getDay());
-    if (i < 30) focus[day] = 21 * Math.floor(rand() * (weekend ? 3 : 8));
-  }
-  logs[today] = { water: 3, read: 1 };
-  focus[today] = 42;
-
-  const task = (title: string, due: number | null, done = false): Task => ({
-    id: crypto.randomUUID(),
-    title,
-    dueDate: due === null ? null : addDays(today, due),
-    doneOn: done ? today : null,
-  });
-  const tasks = [
-    task("Pick a database", 2),
-    task("Renew passport", 6),
-    task("Sketch statistics page", null),
-    task("Water the plants", 0, true),
-  ];
-
-  const timers = [
+export function firstTimers(): Timer[] {
+  const durations = { focus: 25 * 60, short: 5 * 60, long: 15 * 60 };
+  return [
     newTimer({
       name: "Ultradian Cycle",
       mode: "countdown",
-      durations: { focus: 1500, short: 300, long: 900, countdown: 90 * 60 },
+      durations: { ...durations, countdown: 90 * 60 },
     }),
     newTimer({
       name: "Hourly Stand",
       col: 1,
       mode: "countdown",
       repeat: true,
-      durations: { focus: 1500, short: 300, long: 900, countdown: 50 * 60 },
+      durations: { ...durations, countdown: 50 * 60 },
     }),
     newTimer({
       col: 2,
       h: 2,
-      linkedHabitId: "deep",
-      durations: { focus: 21 * 60, short: 300, long: 900, countdown: 600 },
+      durations: { ...durations, focus: 21 * 60, countdown: 10 * 60 },
     }),
   ];
-  return { habits, logs, focus, tasks, timers };
 }

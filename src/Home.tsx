@@ -58,7 +58,7 @@ function Tasks(props: { tasks: Task[]; today: string; setTasks: Dispatch<SetStat
             </label>
           </li>
         ))}
-        {visible.length === 0 && <li className="empty">Nothing to do.</li>}
+        {visible.length === 0 && <li className="empty">No tasks. Add one above.</li>}
       </ul>
     </Tile>
   );
@@ -214,7 +214,20 @@ function Habits(props: {
             </li>
           );
         })}
-        {due.length === 0 && <li className="empty">No habits today.</li>}
+        {due.length === 0 && (
+          <li className="empty">
+            {props.habits.some((h) => !h.archived) ? (
+              "No habits today."
+            ) : (
+              <>
+                No habits yet.{" "}
+                <button className="link" onClick={() => setManaging(true)}>
+                  add one
+                </button>
+              </>
+            )}
+          </li>
+        )}
       </ul>
       {managing && (
         <ManageHabits

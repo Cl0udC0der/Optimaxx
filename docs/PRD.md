@@ -1,6 +1,7 @@
 # Optimaxx — Product Requirements (living document)
 
-Status: **draft v0.1** · Last updated: 2026-12-23
+Status: **draft v0.2** · Last updated: 2026-12-23
+What to build next is in [§10](#10-next-steps).
 Visual rules live in [`design.md`](./design.md). Sketches live in [`../References/`](../References/).
 
 ## 1. Summary
@@ -26,9 +27,13 @@ After the first load, the client runs entirely on its own data and syncs changes
 - **Language:** TypeScript end to end.
 - **Toolchain:** Vite+ (`vp`) with pnpm. React for the UI.
 - **Hosting:** Vercel. Static SPA plus Vercel Functions for the API (sync, auth).
-- **Client:** local-first. All state persists in IndexedDB. _(Interim: only the timer page is saved so far, in `localStorage`, via `src/board.ts`.)_ It's an installable PWA with a service worker, so it works fully offline after the first load.
+- **Client:** local-first. All state persists in IndexedDB. Each part (timer screens, tasks, habits, habit logs, focus sessions) is stored under its own key and saved on every change (`src/state.ts`).
+  - Only one tab runs at a time; a second offers "Use it here". This stops tabs overwriting each other or counting a session twice.
+  - If saved data can't be read, the app shows an error and never starts empty over it. Damaged records are skipped.
+  - _Not built yet: the service worker and the sync outbox._
+  - Goal: an installable PWA that works fully offline after the first load.
 - **Sync:** client changes are recorded in a local outbox and pushed asynchronously; the client pulls changes since a cursor.
-  Frequency, triggers and conflict policy are **TBD** (§9).
+  Not built yet. The proposed design is in §10.2; the open decisions are in §9.
 - **Auth:** one password stored as a Vercel env var, which grants a long-lived session cookie lasting months. The app works offline without signing in again; only sync needs a valid session.
 - **Database:** **TBD** (§9). Server persistence sits behind an interface so the choice can be made later.
 
@@ -133,6 +138,8 @@ Three pages plus a dock:
 
 ## 7. Data model sketch (draft)
 
+This is the target model for syncing. The types in use today are in `src/data.ts` and `src/board.ts`; they don't have `createdAt`, `updatedAt` or `deletedAt` yet.
+
 ```ts
 type ID = string; // client-generated (e.g. UUIDv7) so offline creates never collide
 
@@ -164,7 +171,7 @@ interface Timer extends Base {
            cycle?: number; endsAt?: string; remainingMs?: number };
 }
 
-interface FocusSession extends Base { timerId: ID; startedAt: string; endedAt: string; minutes: number }
+interface FocusSession extends Base { timerId: ID; timerName: string; endedAt: number; minutes: number }
 ```
 
 ## 8. Later (post-v1 backlog)
@@ -181,8 +188,76 @@ interface FocusSession extends Base { timerId: ID; startedAt: string; endedAt: s
 
 ## 9. Open questions
 
+§10.2 has a suggested answer for the first three.
+
 - **Database:** which store (e.g. Postgres via the Vercel Marketplace, a KV store, or Blob-backed JSON)?
 - **Sync triggers and frequency:** on change (debounced), on interval, on focus/online, or a mix?
 - **Conflict resolution:** last-write-wins per record vs. per field, and how deletes propagate.
 - **Statistics:** further scope beyond v1.
 - **Notifications:** whether to support push when the app is fully closed, which needs a server push service.
+
+## 10. Next steps
+
+Order: **Home** first, because its two history problems affect real data from now on. Then refine the other tabs one by one, then syncing.
+Items marked **[proposed]** are suggestions that haven't been agreed yet.
+
+### 10.1 Home refinements
+
+**Fix first: habit history must not change after the fact.** Until these are done, avoid archiving habits or changing their target or days.
+
+1. **Archiving erases history.** `isScheduled` in `src/data.ts` skips archived habits on every day, so their past days vanish from the contribution graph. There's also no way to restore one.
+   - **[proposed]** Replace the `archived` flag with an `archivedOn` date. The habit counts up to the day before it, and not after.
+   - **[proposed]** List archived habits in the manage panel with a **Restore** button. The days in between count as unscheduled, so they don't break streaks.
+2. **Editing a habit re-scores the past.** Raising water from 8 to 10 turns old 8-glass days into misses; changing the days moves old streaks.
+   - **[proposed]** Keep dated versions of the target and days (`{ from, target, days }[]`). An edit applies from today, and each past day uses the version in force then.
+3. Both need a migration for habits already saved, and tests that past days, streaks and the 30-day rate stay the same after archiving, restoring and editing.
+
+**Then [proposed]:**
+
+- Edit and delete tasks. Today a task can only be added or ticked off.
+- Correct a past day, for when a habit was done but not logged (e.g. click a day in the graph).
+- Show overdue tasks in the calendar tile. Only today and later are listed now.
+
+### 10.2 Syncing [proposed]
+
+**Goal:** the same data on phone and desktop. The app stays fully usable offline, and the server is never needed to use it. Until this exists, data lives in one browser with no backup.
+
+**Records**
+- Sync individual records, not whole lists. Storage currently saves each list as one value, so it first needs splitting into records with `updatedAt` and `deletedAt`.
+- Deletes are kept as markers, so a deleted item doesn't come back from another device.
+- The open screen (`activeId`) stays on each device.
+
+**Flow**
+- Every change is saved locally first, together with an entry in an outbox. The UI never waits for the network.
+- **Push** sends the outbox, and entries are removed only once the server confirms them. Each change has an ID, so a retry can't apply it twice.
+- **Pull** fetches everything after the last server cursor. The server assigns the cursor, so device clocks don't matter for it.
+
+**When to sync**
+- About 5 seconds after the last change, and when the app opens, regains focus or comes back online.
+- Failures retry with growing delays. A small indicator shows synced, pending, offline or sign-in needed.
+
+**Conflicts**
+- Default: the latest change to a record wins.
+- **Habit counts** are the exception: two devices each adding 1 must give 2. Sync the +1/−1 changes, not the total.
+- **Finished focus sessions** can be recorded by two devices for the same running timer. Build the session ID from the timer ID and its end time, so both create the same record. The linked habit's +1 needs the same treatment.
+- **Timer layouts** changed on two devices can overlap after a merge. Move the later one to the first free gap.
+
+**Server**
+- Vercel Functions with two endpoints, push and pull, behind the storage interface from §4.
+- Database suggestion: Postgres through the Vercel Marketplace. Check current options and prices before choosing.
+- Sign-in as in §4: one password, checked on the server, with limited attempts and a secure, HTTP-only cookie.
+
+**Build order**
+1. Export and import a backup file. It's small, and it covers the gap until syncing works.
+2. Split storage into records and migrate existing data.
+3. Outbox and merge rules, tested without a server.
+4. Database, endpoints and sign-in.
+5. First sync for a device that already has data: merge, never replace.
+6. Service worker and installable PWA.
+
+**Decisions needed:** database, the 5-second delay, whether running timers sync live or only when idle, and which device sounds the alarm.
+
+### 10.3 Other tabs
+
+- **Timer [proposed]:** drag a tile to another spot, to close gaps left by resizing or deleting.
+- **Statistics:** scope still to be decided (§9).

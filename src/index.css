@@ -207,6 +207,37 @@ input[type="checkbox"]:checked::before {
   padding: 8px 0;
 }
 
+/* ---------- messages ---------- */
+.notice {
+  min-height: 100dvh;
+  max-width: 480px;
+  margin: auto;
+  padding: 16px;
+  display: grid;
+  place-content: center;
+  justify-items: start;
+  gap: 16px;
+}
+.notice h1 {
+  font-size: 20px;
+  font-weight: 400;
+}
+.notice p {
+  color: var(--fg-muted);
+  overflow-wrap: anywhere;
+}
+.save-error {
+  position: fixed;
+  z-index: 2;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 12px;
+  color: var(--danger-fg);
+  background: var(--bg-default);
+  border: 1px solid var(--danger-fg);
+}
+
 /* ---------- home ---------- */
 .add {
   display: flex;

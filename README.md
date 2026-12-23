@@ -5,7 +5,7 @@ A personal Pomodoro timer and habit tracker.
 - Requirements: [docs/PRD.md](docs/PRD.md)
 - Visual rules: [docs/design.md](docs/design.md)
 
-**Current state: UI prototype.** Timer screens are saved in the browser. Tasks, habits and history are sample data that resets on reload.
+**Current state:** works in one browser. Everything is saved on the device (IndexedDB). There is no sync, sign-in or offline install yet.
 
 ```bash
 pnpm install
