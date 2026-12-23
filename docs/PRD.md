@@ -1,0 +1,177 @@
+# Optimaxx — Product Requirements (living document)
+
+Status: **draft v0.1** · Last updated: 2026-12-23
+Visual rules live in [`design.md`](./design.md). Sketches live in [`../References/`](../References/).
+
+## 1. Summary
+
+A personal Pomodoro timer and habit tracker for a single user (me), reachable from any device.
+After the first load, the client runs entirely on its own data and syncs changes to the server in the background.
+
+## 2. Goals
+
+- One place for focus timers, daily habits and a light task list.
+- Works offline and stays fast. The server is a sync target, not a dependency.
+- A calm, minimal, old-computer aesthetic (see `design.md`).
+
+## 3. Non-goals (v1)
+
+- Multiple users, sharing or social features.
+- External calendar integration (Google/Outlook).
+- Native apps. The PWA is enough.
+- Project management features (projects, priorities, subtasks).
+
+## 4. Platform and architecture
+
+- **Language:** TypeScript end to end.
+- **Toolchain:** Vite+ (`vp`) with pnpm. React for the UI.
+- **Hosting:** Vercel. Static SPA plus Vercel Functions for the API (sync, auth).
+- **Client:** local-first. All state persists in IndexedDB. It's an installable PWA with a service worker, so it works fully offline after the first load.
+- **Sync:** client changes are recorded in a local outbox and pushed asynchronously; the client pulls changes since a cursor.
+  Frequency, triggers and conflict policy are **TBD** (§9).
+- **Auth:** one password stored as a Vercel env var, which grants a long-lived session cookie lasting months. The app works offline without signing in again; only sync needs a valid session.
+- **Database:** **TBD** (§9). Server persistence sits behind an interface so the choice can be made later.
+
+## 5. Information architecture
+
+Three pages plus a dock:
+
+| Page       | Purpose                                     |
+| ---------- | ------------------------------------------- |
+| Home       | Today at a glance: tasks, habits, clock/calendar, contribution graph |
+| Timer      | Independent timer tiles                     |
+| Statistics | Habit and focus history                     |
+
+### Layout
+
+- A **2 rows × 3 columns** grid per screen, designed for desktop and landscape screens first.
+- Timer tiles snap to whole blocks, from **1×1 up to 2×3** (rows × columns). Each keeps a fixed position; other tiles never move to make room or fill a gap (see 6.2).
+- Phones show a single stacked column in the same order, with the dock fixed at the bottom.
+
+### Dock
+
+- A small bar at the bottom of every page. The four icons are always visible: small when docked, larger when the pointer nears the bottom edge or an icon has keyboard focus, then small again after a short delay. Always large on touch devices.
+- Icons: **Statistics · Home · Timer · +**.
+- **+** adds an element to the current page. It's a no-op on Home in v1 and adds a new timer on the Timer page.
+
+## 6. Features (v1)
+
+### 6.1 Home (fixed layout in v1)
+
+- Row 1: **Tasks** (1×1) · **Habits** (1×1) · **Clock + Calendar / Upcoming** (1×1).
+- Row 2: **Contribution graph** (1×3).
+
+#### Tasks
+
+- A simple checklist. Each task has a title, an optional due date and a done checkbox.
+- An add field at the top of the tile.
+- Completed tasks hide after the day ends.
+
+#### Habits
+
+- Types: **binary** (done / not done) and **count** with a daily target (e.g. 8 glasses).
+- Schedule: **every day** or **specific weekdays**.
+- Streaks count only scheduled days. Unscheduled days never break a streak.
+- Tap a habit to check it (binary) or add 1 (count, shown as `n/target`).
+- A "manage" button opens a panel to create, edit and archive habits.
+
+#### Clock + Calendar
+
+- The current time, a mini month calendar, and upcoming events.
+- **Upcoming events = tasks with due dates** (no external calendars in v1).
+
+#### Contribution graph
+
+- One year of days, GitHub-style.
+- Each day is shaded by the **percentage of that day's scheduled habits completed**.
+- A toggle to show focus minutes instead comes later.
+
+### 6.2 Timer page
+
+- A grid of **independent timer tiles**. Several can run at once.
+- Each tile has a mode:
+  - **Pomodoro:** a focus / short break / long break cycle, with a long break every 4 focus sessions. Durations are per tile (default 25/5/15). Breaks don't auto-start; tap to begin the next phase.
+  - **Countdown:** a single duration with an optional **repeat** setting that restarts automatically on finish.
+- Tile anatomy (inspired by the Windows 11 Clock timer page): name, analog dial ring with tick marks, large `hh:mm:ss` digits, play/pause, reset. Pomodoro adds a phase label and 4 cycle dots.
+- **Clicking a tile** (outside its buttons) opens its edit panel: time, name, mode, repeat, linked habit, delete.
+- **Resizing** (rules live in `src/layout.ts`):
+  1. Drag any edge to resize one way, or a corner for both.
+  2. The tile expands once the edge passes **50%** of the next empty block, and contracts once it comes back past 50% of its last block. Minimum 1×1, maximum 2 rows × 3 columns.
+  3. After a change, the edge must move back a further **10%** to reverse it, so the hint doesn't flicker.
+  4. While dragging, a hint shows the resulting size and the tile itself doesn't change. Release applies it; Esc cancels.
+  5. Neighbours block expansion and are never pushed. The hint stops there and turns amber.
+  6. Double-clicking an edge or corner fills the empty space in that direction.
+  7. The **−/+** buttons step through the sizes that fit, as the way to resize without dragging. Phones have no resizing (single column).
+- A **focus** button fills the page with one timer. Esc or the dock exits.
+- **+** in the dock adds a new 1×1 Pomodoro tile with default settings, in the first empty block (or a new row).
+- **Timing is timestamp-based**, so it stays accurate across reloads, background tabs and a closed app.
+- Each phase end triggers a **notification and a sound**.
+- **Habit link:** a Pomodoro tile can optionally link to a count habit; each completed focus session adds 1 to it.
+- **First-load seed:**
+  - Ultradian Cycle: countdown 1:30:00
+  - Hourly Stand: countdown 50:00, repeat on
+  - Pomodoro: 21 min focus / 5 min short break / 15 min long break
+
+### 6.3 Statistics (v1 scope)
+
+- For each habit: current streak, best streak, and 30-day completion rate.
+- Focus minutes per day for the last 30 days.
+- Anything further is **TBD**.
+
+### 6.4 General rules
+
+- A day ends at **local midnight**. A configurable cutoff (e.g. 4 a.m.) comes later.
+- Dark theme only (GitHub Dark palette).
+
+## 7. Data model sketch (draft)
+
+```ts
+type ID = string; // client-generated (e.g. UUIDv7) so offline creates never collide
+
+interface Base { id: ID; createdAt: string; updatedAt: string; deletedAt?: string }
+
+interface Task extends Base { title: string; dueDate?: string /* YYYY-MM-DD */; doneAt?: string }
+
+interface Habit extends Base {
+  name: string;
+  kind: "binary" | "count";
+  target?: number;            // count habits
+  schedule: { type: "daily" } | { type: "weekdays"; days: number[] /* 0=Sun */ };
+  archivedAt?: string;
+}
+
+interface HabitLog extends Base { habitId: ID; date: string /* YYYY-MM-DD */; value: number }
+
+interface Timer extends Base {
+  name: string;
+  mode: "pomodoro" | "countdown";
+  col: number; row: number; w: number; h: number; // position and size in grid blocks
+  durations: { focus?: number; short?: number; long?: number; countdown?: number }; // seconds
+  repeat?: boolean;
+  linkedHabitId?: ID;
+  state: { status: "idle" | "running" | "paused"; phase?: "focus" | "short" | "long";
+           cycle?: number; endsAt?: string; remainingMs?: number };
+}
+
+interface FocusSession extends Base { timerId: ID; startedAt: string; endedAt: string; minutes: number }
+```
+
+## 8. Later (post-v1 backlog)
+
+- Keep-on-top floating timer (Document Picture-in-Picture; Chromium only).
+- Duration habits; "X times per week" and "every N days" schedules.
+- Configurable day cutoff.
+- External calendar integration.
+- Contribution graph toggle for focus minutes.
+- Passkey sign-in.
+- Customisable homepage layout and widgets via **+**.
+- A stopwatch timer mode.
+- Optional scanline toggle (just for fun).
+
+## 9. Open questions
+
+- **Database:** which store (e.g. Postgres via the Vercel Marketplace, a KV store, or Blob-backed JSON)?
+- **Sync triggers and frequency:** on change (debounced), on interval, on focus/online, or a mix?
+- **Conflict resolution:** last-write-wins per record vs. per field, and how deletes propagate.
+- **Statistics:** further scope beyond v1.
+- **Notifications:** whether to support push when the app is fully closed, which needs a server push service.

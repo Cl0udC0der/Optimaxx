@@ -1,0 +1,802 @@
+@import "@fontsource/ibm-plex-mono/latin-300.css";
+@import "@fontsource/ibm-plex-mono/latin-400.css";
+@import "@fontsource/ibm-plex-mono/latin-600.css";
+
+/* Tokens mirror docs/design.md. Components never use raw hex. */
+:root {
+  --bg-inset: #010409;
+  --bg-default: #0d1117;
+  --bg-subtle: #161b22;
+  --bg-muted: #21262d;
+  --border-default: #30363d;
+  --border-muted: #21262d;
+  --fg-default: #e6edf3;
+  --fg-muted: #7d8590;
+  --fg-subtle: #6e7681;
+  --accent-fg: #58a6ff;
+  --accent-emph: #1f6feb;
+  --success-fg: #3fb950;
+  --attention-fg: #d29922;
+  --danger-fg: #f85149;
+  --graph-0: #161b22;
+  --graph-1: #0e4429;
+  --graph-2: #006d32;
+  --graph-3: #26a641;
+  --graph-4: #39d353;
+  --gap: 8px;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+body {
+  background: var(--bg-inset);
+  color: var(--fg-default);
+  font: 14px/1.5 "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+ul {
+  list-style: none;
+  padding: 0;
+}
+h2,
+h3 {
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+h3 {
+  color: var(--fg-muted);
+  margin: 12px 0 4px;
+}
+
+/* ---------- controls ---------- */
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+  background: var(--bg-default);
+  border: 1px solid var(--border-default);
+  border-radius: 2px;
+  padding: 4px 8px;
+  min-width: 0;
+}
+button {
+  cursor: pointer;
+}
+button:hover:not(:disabled) {
+  background: var(--bg-muted);
+}
+button:disabled {
+  color: var(--fg-subtle);
+  cursor: default;
+}
+:focus-visible {
+  outline: 2px solid var(--accent-fg);
+  outline-offset: 1px;
+}
+::placeholder {
+  color: var(--fg-muted);
+}
+input[type="checkbox"] {
+  appearance: none;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  display: grid;
+  place-content: center;
+}
+input[type="checkbox"]:checked::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  background: var(--success-fg);
+}
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  background: none;
+  border-color: transparent;
+  color: var(--fg-muted);
+}
+.link {
+  background: none;
+  border: 0;
+  padding: 4px;
+  font-size: 12px;
+  color: var(--accent-fg);
+}
+.glyph {
+  width: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+.primary {
+  color: var(--accent-fg);
+  border-color: var(--accent-fg);
+}
+.danger {
+  color: var(--danger-fg);
+}
+
+/* ---------- grid and tiles ---------- */
+.app {
+  height: 100dvh;
+  padding: 16px 16px 40px;
+}
+.grid {
+  /* 4px of bleed, so the tiles' grab zones don't cause scrollbars. */
+  height: calc(100% + 8px);
+  margin: -4px;
+  padding: 4px;
+  overflow-y: auto;
+  display: grid;
+  gap: var(--gap);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: max(260px, calc((100% - var(--gap)) / 2));
+  grid-auto-flow: dense;
+}
+.tile {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-default);
+  border-radius: 2px;
+}
+[data-size="1x2"],
+[data-size="2x2"] {
+  grid-column: span 2;
+}
+[data-size="2x1"],
+[data-size="2x2"] {
+  grid-row: span 2;
+}
+[data-size="1x3"],
+[data-size="full"] {
+  grid-column: 1 / -1;
+}
+[data-size="full"] {
+  grid-row: span 2;
+}
+.tile-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 28px;
+}
+.tools {
+  display: flex;
+  align-items: center;
+}
+.scroll,
+.list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.meta {
+  color: var(--fg-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.late {
+  color: var(--danger-fg);
+}
+.grow {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.empty {
+  color: var(--fg-muted);
+  padding: 8px 0;
+}
+
+/* ---------- home ---------- */
+.add {
+  display: flex;
+  gap: 4px;
+}
+.add input[name="title"] {
+  flex: 1;
+}
+.add input[type="date"] {
+  width: 38px;
+  color: transparent;
+}
+.add input[type="date"][data-set] {
+  width: 136px;
+  color: inherit;
+}
+.list li {
+  border-bottom: 1px solid var(--border-muted);
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 2px;
+  cursor: pointer;
+}
+.check.done .grow {
+  color: var(--fg-muted);
+  text-decoration: line-through;
+}
+.habit,
+.manage-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.manage-row {
+  padding: 4px 0;
+}
+.habit-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 8px;
+  padding: 6px 2px;
+  background: none;
+  border: 0;
+}
+.meter {
+  color: var(--fg-subtle);
+  font-size: 11px;
+  letter-spacing: -0.5px;
+  align-self: center;
+  white-space: nowrap;
+}
+.meter b {
+  font-weight: 400;
+  color: var(--accent-fg);
+}
+.value {
+  min-width: 3ch;
+  text-align: right;
+  white-space: nowrap;
+}
+.done .meter b,
+.done .value {
+  color: var(--success-fg);
+}
+.clock {
+  font-size: 40px;
+  font-weight: 300;
+  line-height: 1.1;
+}
+.clock small {
+  font-size: 16px;
+  color: var(--fg-muted);
+  margin-left: 6px;
+}
+.month {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  margin-top: 8px;
+  font-size: 12px;
+  text-align: center;
+}
+.month .due {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--attention-fg);
+}
+.month [aria-current] {
+  background: var(--fg-default);
+  color: var(--bg-default);
+}
+.plain li {
+  display: flex;
+  gap: 8px;
+}
+.graph {
+  flex: 1;
+  min-height: 0;
+}
+.graph svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.graph text {
+  fill: var(--fg-muted);
+  font-size: 9px;
+}
+.cell {
+  fill: var(--graph-0);
+  stroke: var(--border-default);
+  stroke-width: 0.5;
+}
+.cell[data-level="1"] { fill: var(--graph-1); }
+.cell[data-level="2"] { fill: var(--graph-2); }
+.cell[data-level="3"] { fill: var(--graph-3); }
+.cell[data-level="4"] { fill: var(--graph-4); }
+.cell.picked {
+  stroke: var(--fg-default);
+  stroke-width: 1;
+}
+.hit {
+  fill: transparent;
+}
+.scale {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+}
+.scale svg {
+  width: 65px;
+}
+
+/* ---------- timers ---------- */
+.timer {
+  position: relative;
+  cursor: pointer;
+}
+/* Grab zones straddle the tile's border and reach halfway across the gap. */
+.handle {
+  position: absolute;
+  inset: 8px;
+  touch-action: none;
+  user-select: none;
+}
+.handle[data-x="0"] {
+  height: 10px;
+  cursor: ns-resize;
+}
+.handle[data-y="0"] {
+  width: 10px;
+  cursor: ew-resize;
+}
+.handle:not([data-x="0"], [data-y="0"]) {
+  width: 14px;
+  height: 14px;
+}
+.handle[data-x="-1"] {
+  left: -4px;
+}
+.handle[data-x="1"] {
+  left: auto;
+  right: -4px;
+}
+.handle[data-y="-1"] {
+  top: -4px;
+}
+.handle[data-y="1"] {
+  top: auto;
+  bottom: -4px;
+}
+.handle:is([data-x="1"][data-y="1"], [data-x="-1"][data-y="-1"]) {
+  cursor: nwse-resize;
+}
+.handle:is([data-x="1"][data-y="-1"], [data-x="-1"][data-y="1"]) {
+  cursor: nesw-resize;
+}
+/* Dithered preview of where a resized tile will land. */
+.hint {
+  --hint: var(--accent-fg);
+  z-index: 1;
+  pointer-events: none;
+  border: 2px solid var(--hint);
+  border-radius: 2px;
+  background: conic-gradient(from 270deg at 2px 2px, var(--hint) 90deg, transparent 0) 0 0 / 8px 8px;
+}
+.hint[data-blocked] {
+  --hint: var(--attention-fg);
+}
+.timer:hover {
+  border-color: var(--fg-subtle);
+}
+.name {
+  background: none;
+  border: 0;
+  padding: 0;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  text-align: left;
+}
+.dial {
+  flex: 1;
+  min-height: 0;
+}
+.dial svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.tick {
+  stroke: var(--border-default);
+  stroke-width: 1;
+}
+.tick.major {
+  stroke-width: 2;
+}
+.track,
+.arc {
+  fill: none;
+  stroke: var(--bg-muted);
+  stroke-width: 8;
+}
+.arc {
+  stroke: var(--success-fg);
+}
+.arc.break {
+  stroke: var(--attention-fg);
+}
+.dial text {
+  text-anchor: middle;
+  fill: var(--fg-default);
+}
+.dial .digits {
+  font-size: 28px;
+  font-weight: 300;
+}
+.dial .phase {
+  font-size: 9px;
+  letter-spacing: 1px;
+  fill: var(--fg-muted);
+}
+.dot {
+  fill: var(--border-default);
+}
+.dot.on {
+  fill: var(--success-fg);
+}
+.controls {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+.controls button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 50%;
+}
+.controls .play {
+  background: var(--accent-fg);
+  border-color: var(--accent-fg);
+}
+.controls .play:hover {
+  background: var(--fg-default);
+}
+.play svg {
+  width: 18px;
+  fill: var(--bg-default);
+}
+.note {
+  text-align: center;
+  font-size: 12px;
+  color: var(--fg-muted);
+  min-height: 18px;
+}
+
+/* Focus view backdrop: the mask is the dither pattern, the colour follows the timer's state. */
+.timer[data-size="full"] {
+  position: relative;
+  isolation: isolate;
+}
+.dither {
+  position: absolute;
+  z-index: -1;
+  inset: auto 0 0;
+  height: 384px;
+  max-height: 100%;
+  background: var(--bg-muted);
+  mask: var(--dither) bottom left repeat-x;
+  pointer-events: none;
+}
+.dither[data-state="focus"] {
+  background: var(--graph-1);
+}
+.dither[data-state="break"] {
+  background: var(--border-default);
+}
+
+/* Keep the ticks and label readable on top of the dither. */
+[data-size="full"] .tick {
+  stroke: var(--fg-subtle);
+}
+[data-size="full"] .note {
+  align-self: center;
+  padding: 0 8px;
+  color: var(--fg-default);
+  background: var(--bg-subtle);
+}
+
+/* ---------- statistics ---------- */
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th,
+td {
+  padding: 6px 2px;
+  border-bottom: 1px solid var(--border-muted);
+  text-align: right;
+  font-weight: 400;
+}
+th:first-child {
+  text-align: left;
+}
+thead th {
+  position: sticky;
+  top: 0;
+  background: var(--bg-subtle);
+  color: var(--fg-muted);
+  font-size: 12px;
+}
+.bars {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  margin: 10px 0 20px;
+}
+.gridline {
+  position: absolute;
+  inset: auto 0 calc(var(--at) * 100%);
+  border-bottom: 1px solid var(--border-muted);
+  color: var(--fg-muted);
+  font-size: 12px;
+  line-height: 0;
+}
+.cols {
+  position: absolute;
+  inset: 0 0 0 36px;
+  display: flex;
+}
+.col {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.col i {
+  width: calc(100% - 2px);
+  max-width: 24px;
+  background: var(--accent-fg);
+  border-radius: 2px 2px 0 0;
+}
+.col:hover i,
+.col:focus i {
+  background: var(--fg-default);
+}
+.col span {
+  position: absolute;
+  top: calc(100% + 2px);
+  right: 0;
+  font-size: 11px;
+  color: var(--fg-muted);
+  white-space: nowrap;
+}
+
+/* ---------- dialogs ---------- */
+dialog {
+  margin: auto;
+  width: min(440px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 16px;
+  color: inherit;
+  background: var(--bg-subtle);
+  border: 1px solid var(--fg-subtle);
+  border-radius: 2px;
+  cursor: default;
+}
+dialog::backdrop {
+  background: rgb(1 4 9 / 0.75);
+}
+dialog form {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+dialog label:not(.check, .days label) {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--fg-muted);
+}
+dialog input,
+dialog select {
+  font-size: 14px;
+  color: var(--fg-default);
+}
+.row {
+  display: flex;
+  gap: 8px;
+}
+.row label {
+  flex: 1;
+  min-width: 0;
+}
+.row .wide {
+  flex: 2;
+}
+.segmented {
+  display: flex;
+}
+.segmented button {
+  flex: 1;
+}
+[aria-pressed="true"]:not(.habit-main) {
+  background: var(--bg-muted);
+  border-color: var(--accent-fg);
+}
+.days {
+  display: flex;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+}
+.days legend {
+  font-size: 12px;
+  color: var(--fg-muted);
+  margin-bottom: 4px;
+}
+.days label {
+  flex: 1;
+  position: relative;
+}
+.days input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.days span {
+  display: block;
+  text-align: center;
+  border: 1px solid var(--border-default);
+  border-radius: 2px;
+  color: var(--fg-muted);
+}
+.days input:checked + span {
+  color: var(--fg-default);
+  border-color: var(--accent-fg);
+}
+.days input:focus-visible + span {
+  outline: 2px solid var(--accent-fg);
+}
+.actions {
+  display: flex;
+  justify-content: space-between;
+}
+
+/* ---------- dock ---------- */
+.dock-zone {
+  position: fixed;
+  inset: auto 0 0;
+  height: 36px;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  z-index: 1;
+}
+/* Docked: small icons. Hovering or tabbing in enlarges it. */
+.dock {
+  --cell: 40px;
+  --icon: 16px;
+  --tall: 26px;
+  display: flex;
+  justify-content: center;
+  margin-bottom: 5px;
+  background: var(--bg-default);
+  border: 1px solid var(--border-default);
+  border-radius: 2px;
+}
+.dock button {
+  display: grid;
+  place-items: center;
+  width: var(--cell);
+  height: var(--tall);
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--fg-muted);
+  /* Shrinks half a second after the pointer leaves. */
+  transition:
+    width 100ms linear 500ms,
+    height 100ms linear 500ms;
+}
+.dock svg {
+  width: var(--icon);
+  height: var(--icon);
+  transition:
+    width 100ms linear 500ms,
+    height 100ms linear 500ms;
+}
+.dock button[aria-current] {
+  color: var(--accent-fg);
+}
+.dock button:disabled {
+  color: var(--border-default);
+}
+.dock-zone:hover .dock,
+.dock:has(:focus-visible) {
+  --cell: 64px;
+  --icon: 24px;
+  --tall: 46px;
+  border-color: var(--fg-subtle);
+}
+.dock-zone:hover .dock :is(button, svg),
+.dock:has(:focus-visible) :is(button, svg) {
+  transition-delay: 0ms;
+}
+
+/* Touch screens have no hover, so the dock stays large. */
+@media (hover: none), (max-width: 760px) {
+  .app {
+    padding-bottom: 62px;
+  }
+  .dock-zone {
+    height: 54px;
+    background: var(--bg-inset);
+  }
+  .dock {
+    --cell: 64px;
+    --icon: 24px;
+    --tall: 46px;
+    width: calc(100% - 16px);
+    margin-bottom: 4px;
+  }
+}
+
+@media (max-width: 760px) {
+  .app {
+    padding: 8px 8px 62px;
+  }
+  .grid {
+    display: flex;
+    flex-direction: column;
+  }
+  .tile {
+    flex: none;
+    min-height: 240px;
+  }
+  .timer,
+  .tile:has(.bars) {
+    height: 340px;
+  }
+  .tile[data-size="full"] {
+    height: 100%;
+  }
+  .sizers,
+  .handle {
+    display: none;
+  }
+  .graph {
+    overflow-x: auto;
+  }
+  .graph svg {
+    width: 720px;
+    height: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition-duration: 0s !important;
+  }
+}
