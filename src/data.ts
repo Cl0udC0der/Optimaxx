@@ -6,6 +6,7 @@ export type Phase = "focus" | "short" | "long";
 
 export interface Timer extends Rect {
   id: string;
+  screenId: string;
   name: string;
   mode: "pomodoro" | "countdown";
   /** All durations are in seconds. */
@@ -113,6 +114,7 @@ export function finish(t: Timer, now: number): Timer {
 export function newTimer(over: Partial<Timer> = {}): Timer {
   return reset({
     id: crypto.randomUUID(),
+    screenId: "main",
     name: "Pomodoro",
     mode: "pomodoro",
     col: 0,

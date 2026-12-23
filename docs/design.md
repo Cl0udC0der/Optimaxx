@@ -107,12 +107,22 @@ Independent timer tiles of different sizes. Reference: `References/Timerpage.png
 - **[decided]** A small bar at the bottom. The four icons are always visible: small when docked, larger when the pointer nears the bottom edge or an icon has keyboard focus, then small again after a short delay. Always large on touch devices.
 - Icons, left to right: Statistics · Home · Timer · **+**. The same four on every page; no edit/pencil button.
 - Active page icon in `--accent-fg`; others in `--fg-muted`.
-- **+** does nothing on the homepage in v1; on the Timer page it adds a new 1×1 timer.
+- **+** does nothing on the homepage in v1; on the Timer page it opens a small menu above the icon (timer, screen, screen copy).
 - Line icons, 1.5–2px stroke, matching the sketch.
+
+### Screen bar (Timer page)
+
+- A 48px row above the grid: previous button at the left edge, title and marks in the centre, next button at the right edge. Equal side columns keep all three in place whatever the names' lengths.
+- Prev/next are 40px tall (44px arrow-only on phones) and carry the neighbour's name, so you know where you're going.
+- Marks are 6px squares. The open screen's is 18px wide; `--success-fg` means a timer is running there.
+- The new screen slides in 32px from the side you're heading towards, 120ms in 4 steps. Off with reduced motion.
+- The title edits in place. "delete screen" replaces the marks while editing, in `--danger-fg`.
+- With one screen there are no buttons or marks. The bar is hidden in the focus view.
+- An empty screen offers an "Add a timer" button in the middle.
 
 ### Timer tile
 
-- Header: name (top left); focus/expand icon and grow/shrink controls (top right).
+- Header: name (top left); focus/expand icon (top right).
 - Body: circular ring around large monospace digits (`hh:mm:ss`).
   - Ring track `--bg-muted`. Remaining time drawn in `--success-fg` (countdown and focus) or `--attention-fg` (break).
   - **[decided]** Analog dial: 60 minor and 12 major tick marks around the ring in `--border-default`, like a stopwatch bezel. Remaining time is a solid arc.
@@ -120,7 +130,7 @@ Independent timer tiles of different sizes. Reference: `References/Timerpage.png
 - Pomodoro mode adds a phase label (Focus / Short break / Long break) and 4 cycle-progress dots.
 - **[decided]** Editing: clicking anywhere on a tile outside its buttons opens that tile's edit panel (time picker, name, mode, repeat, habit link). Delete lives in the edit panel as a `--danger-fg` action. There is no page-level edit mode.
 - **[decided]** Resizing: edges and corners are draggable with resize cursors (rules in `PRD.md` §6.2). The hint is a 2px outline filled with a sparse dither (2px dots on an 8px grid, so the timer stays readable), in `--accent-fg`, or `--attention-fg` when a neighbour or the grid limit blocks it. The tile changes only on release.
-- Header icons in v1: focus/expand and grow/shrink only. Keep-on-top is hidden until it's built.
+- Header icons in v1: focus/expand only. Resizing is done on the edges, and deleting in the edit panel. Keep-on-top is hidden until it's built.
 
 ### Habits tile
 

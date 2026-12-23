@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { copyTimers, loadBoard, saveBoard } from "./board";
 import { PHASE_LABEL, dateKey, finish, newTimer, sampleData } from "./data";
 import type { Timer } from "./data";
 import { Dock } from "./Dock";
 import type { Page } from "./Dock";
 import { Home } from "./Home";
 import { firstGap } from "./layout";
+import { ScreenBar } from "./ScreenBar";
 import { Stats } from "./Stats";
 import { Timers } from "./Timers";
 
@@ -12,6 +14,13 @@ const pageFromHash = (): Page => {
   const h = location.hash.slice(1);
   return h === "timer" || h === "stats" ? h : "home";
 };
+
+/** "Screen 2", "Screen 3" and so on, skipping names already taken. */
+function freshTitle(screens: { title: string }[]): string {
+  let n = screens.length + 1;
+  while (screens.some((s) => s.title === `Screen ${n}`)) n++;
+  return `Screen ${n}`;
+}
 
 let audio: AudioContext | undefined;
 function chime() {
@@ -42,7 +51,18 @@ export default function App() {
   const [today, setToday] = useState(() => dateKey(new Date()));
   const [seed] = useState(() => sampleData(today));
   const [page, setPage] = useState(pageFromHash);
-  const [timers, setTimers] = useState(seed.timers);
+  // Only the timer page is saved so far. Everything else is still sample data.
+  const [board] = useState(
+    () =>
+      loadBoard() ?? {
+        screens: [{ id: "main", title: "Main" }],
+        timers: seed.timers,
+        activeId: "main",
+      },
+  );
+  const [screens, setScreens] = useState(board.screens);
+  const [timers, setTimers] = useState(board.timers);
+  const [activeId, setActiveId] = useState(board.activeId);
   const [habits, setHabits] = useState(seed.habits);
   const [tasks, setTasks] = useState(seed.tasks);
   const [logs, setLogs] = useState(seed.logs);
@@ -53,6 +73,64 @@ export default function App() {
     const day = dateKey(new Date());
     setLogs((l) => ({ ...l, [day]: { ...l[day], [habitId]: change(l[day]?.[habitId] ?? 0) } }));
   }
+
+  useEffect(() => saveBoard({ screens, timers, activeId }), [screens, timers, activeId]);
+
+  const active = screens.find((s) => s.id === activeId) ?? screens[0];
+  const [turn, setTurn] = useState<1 | -1>(1); // which way the last screen change went
+  const [renaming, setRenaming] = useState(false);
+  const swipe = useRef<{ x: number; y: number } | null>(null);
+
+  function showScreen(id: string, direction: 1 | -1) {
+    setFocusId(null);
+    setRenaming(false);
+    setTurn(direction);
+    setActiveId(id);
+  }
+  function stepScreen(by: 1 | -1) {
+    if (screens.length < 2) return;
+    const at = screens.indexOf(active) + by;
+    showScreen(screens[(at + screens.length) % screens.length].id, by);
+  }
+  /** Opens straight into its title, ready to type over. */
+  function addScreen(title: string, copy: boolean) {
+    const id = crypto.randomUUID();
+    const copies = copy ? copyTimers(timers, active.id, id) : [];
+    setScreens((ss) => [...ss, { id, title }]);
+    setTimers((ts) => [...ts, ...copies]);
+    showScreen(id, 1);
+    setRenaming(true);
+  }
+  function deleteScreen() {
+    const at = screens.indexOf(active);
+    const next = screens[at - 1] ?? screens[at + 1];
+    if (!next) return; // always keep one screen
+    setScreens((ss) => ss.filter((s) => s.id !== active.id));
+    setTimers((ts) => ts.filter((t) => t.screenId !== active.id));
+    showScreen(next.id, at > 0 ? -1 : 1);
+  }
+  function addTimer() {
+    setFocusId(null);
+    const t = newTimer({ screenId: active.id });
+    setTimers((ts) => [
+      ...ts,
+      { ...t, ...firstGap(ts.filter((x) => x.screenId === active.id)) },
+    ]);
+  }
+
+  // Left and right arrows turn screens, unless something else is using the keys.
+  const onArrow = useEffectEvent((e: KeyboardEvent) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    if (page !== "timer" || focusId || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if ((e.target as Element).closest?.("input, select, dialog, [popover]")) return;
+    e.preventDefault();
+    stepScreen(e.key === "ArrowRight" ? 1 : -1);
+  });
+  useEffect(() => {
+    const listener = (e: KeyboardEvent) => onArrow(e);
+    addEventListener("keydown", listener);
+    return () => removeEventListener("keydown", listener);
+  }, []);
 
   const timersRef = useRef(timers);
   useEffect(() => {
@@ -101,14 +179,52 @@ export default function App() {
         <Home {...{ tasks, habits, logs, today, setTasks, setHabits, setLog }} />
       )}
       {page === "timer" && (
-        <Timers
-          timers={timers}
-          habits={habits}
-          focusId={focusId}
-          onFocus={setFocusId}
-          onChange={(t) => setTimers((ts) => ts.map((x) => (x.id === t.id ? t : x)))}
-          onDelete={(id) => setTimers((ts) => ts.filter((x) => x.id !== id))}
-        />
+        <div
+          className="timer-page"
+          onTouchStart={(e) => {
+            const skip = focusId || e.touches.length > 1 || (e.target as Element).closest(".handle, input, dialog");
+            swipe.current = skip ? null : { x: e.touches[0].clientX, y: e.touches[0].clientY };
+          }}
+          onTouchEnd={(e) => {
+            if (!swipe.current) return;
+            const dx = e.changedTouches[0].clientX - swipe.current.x;
+            const dy = e.changedTouches[0].clientY - swipe.current.y;
+            swipe.current = null;
+            if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy)) stepScreen(dx < 0 ? 1 : -1);
+          }}
+        >
+          {!focusId && (
+            <ScreenBar
+              screens={screens}
+              active={active}
+              timers={timers}
+              editing={renaming}
+              onEditing={setRenaming}
+              onStep={stepScreen}
+              onSelect={(id) =>
+                showScreen(id, screens.findIndex((s) => s.id === id) < screens.indexOf(active) ? -1 : 1)
+              }
+              onRename={(title) =>
+                setScreens((ss) => ss.map((s) => (s.id === active.id ? { ...s, title } : s)))
+              }
+              onDelete={deleteScreen}
+            />
+          )}
+          <Timers
+            key={active.id}
+            timers={timers.filter((t) => t.screenId === active.id)}
+            habits={habits}
+            focusId={focusId}
+            turn={turn}
+            onAdd={addTimer}
+            onFocus={setFocusId}
+            onChange={(t) => setTimers((ts) => ts.map((x) => (x.id === t.id ? t : x)))}
+            onDelete={(id) => {
+              setTimers((ts) => ts.filter((x) => x.id !== id));
+              if (id === focusId) setFocusId(null);
+            }}
+          />
+        </div>
       )}
       {page === "stats" && <Stats {...{ habits, logs, focus, today }} />}
       <Dock
@@ -117,11 +233,19 @@ export default function App() {
           setFocusId(null);
           location.hash = p;
         }}
-        onAdd={() => {
-          setFocusId(null);
-          const t = newTimer();
-          setTimers((ts) => [...ts, { ...t, ...firstGap(ts) }]);
-        }}
+        add={
+          page === "timer"
+            ? [
+                { label: "Timer", hint: "on this screen", onPick: addTimer },
+                { label: "Screen", hint: "empty", onPick: () => addScreen(freshTitle(screens), false) },
+                {
+                  label: "Screen copy",
+                  hint: "same timers",
+                  onPick: () => addScreen(`${active.title.slice(0, 25)} copy`, true),
+                },
+              ]
+            : []
+        }
       />
     </div>
   );

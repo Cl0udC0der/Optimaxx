@@ -131,6 +131,7 @@ input[type="checkbox"]:checked::before {
 /* ---------- grid and tiles ---------- */
 .app {
   height: 100dvh;
+  overflow: clip;
   padding: 16px 16px 40px;
 }
 .grid {
@@ -345,6 +346,157 @@ input[type="checkbox"]:checked::before {
 }
 
 /* ---------- timers ---------- */
+.timer-page {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.timer-page .grid {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+/* Slides in from the side you're heading towards. */
+.grid[data-turn] {
+  --from: 32px;
+  animation: turn 120ms steps(4);
+}
+.grid[data-turn="-1"] {
+  --from: -32px;
+}
+@keyframes turn {
+  from {
+    transform: translateX(var(--from));
+    opacity: 0;
+  }
+}
+/* Equal side columns keep the title centred and the buttons in one place. */
+.screens {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 360px) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+}
+.turn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  color: var(--fg-muted);
+}
+.turn:hover {
+  color: var(--fg-default);
+}
+.turn b {
+  font-weight: 400;
+  color: var(--accent-fg);
+}
+.turn span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.turn.previous {
+  justify-self: start;
+}
+.turn.next {
+  grid-column: 3;
+  justify-self: end;
+}
+.screen-title {
+  grid-column: 2;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.screen-title h1 {
+  max-width: 100%;
+  font-size: 16px;
+  font-weight: 400;
+}
+.screen-title h1 button {
+  display: block;
+  max-width: 100%;
+  padding: 1px 12px;
+  background: none;
+  border-color: transparent;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: text;
+}
+.screen-title h1 button:hover {
+  border-color: var(--border-default);
+}
+.marks {
+  max-width: 100%;
+  display: flex;
+}
+/* Width shows the open screen, colour shows a running timer. */
+.marks button {
+  flex: 0 1 auto;
+  width: 24px;
+  display: grid;
+  place-items: center;
+  height: 18px;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+.marks button::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  background: var(--fg-subtle);
+}
+.marks button:hover::before {
+  background: var(--fg-default);
+}
+.marks button[aria-current]::before {
+  width: 18px;
+  background: var(--fg-default);
+}
+.marks button[data-running]::before {
+  background: var(--success-fg);
+}
+.title-edit {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.title-edit input {
+  width: 100%;
+  max-width: 320px;
+  padding: 1px 12px;
+  font-size: 16px;
+  text-align: center;
+}
+.title-edit .meta,
+.title-edit .delete {
+  height: 18px;
+  padding: 0 4px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.title-edit .delete {
+  color: var(--danger-fg);
+}
+.blank {
+  grid-column: 1 / -1;
+  grid-row: span 2;
+  margin: auto;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  color: var(--fg-muted);
+}
 .timer {
   position: relative;
   cursor: pointer;
@@ -734,6 +886,7 @@ dialog select {
   color: var(--border-default);
 }
 .dock-zone:hover .dock,
+.dock-zone:has(:popover-open) .dock,
 .dock:has(:focus-visible) {
   --cell: 64px;
   --icon: 24px;
@@ -741,8 +894,31 @@ dialog select {
   border-color: var(--fg-subtle);
 }
 .dock-zone:hover .dock :is(button, svg),
+.dock-zone:has(:popover-open) .dock :is(button, svg),
 .dock:has(:focus-visible) :is(button, svg) {
   transition-delay: 0ms;
+}
+
+/* What + can add. Sits just above the + icon. */
+.add-menu {
+  --wide: 220px;
+  inset: auto auto 62px clamp(8px, calc(50% + 96px - var(--wide) / 2), calc(100% - var(--wide) - 8px));
+  width: var(--wide);
+  margin: 0;
+  padding: 4px;
+  color: inherit;
+  background: var(--bg-subtle);
+  border: 1px solid var(--fg-subtle);
+  border-radius: 2px;
+}
+.add-menu button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  min-height: 40px;
+  background: none;
+  border-color: transparent;
 }
 
 /* Touch screens have no hover, so the dock stays large. */
@@ -782,9 +958,30 @@ dialog select {
   .tile[data-size="full"] {
     height: 100%;
   }
-  .sizers,
   .handle {
     display: none;
+  }
+  /* Arrows only: the names don't fit beside the title. */
+  .screens {
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+  }
+  .turn {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+  .turn span {
+    display: none;
+  }
+  /* Sideways swipes turn screens. The grid scrolls, so it needs its own rule. */
+  .timer-page,
+  .timer-page .grid {
+    touch-action: pan-y;
+  }
+  /* Stops the browser reading a swipe as Back. */
+  html {
+    overscroll-behavior-x: none;
   }
   .graph {
     overflow-x: auto;
@@ -798,5 +995,6 @@ dialog select {
 @media (prefers-reduced-motion: reduce) {
   * {
     transition-duration: 0s !important;
+    animation: none !important;
   }
 }

@@ -3,7 +3,7 @@ import type { CSSProperties, PointerEvent } from "react";
 import { PHASE_LABEL, durationMs, hms, remaining, reset, toggle } from "./data";
 import type { Habit, Phase, Timer } from "./data";
 import { ditherMask } from "./dither";
-import { resize, snap, step } from "./layout";
+import { resize, snap } from "./layout";
 import type { Edges, Rect } from "./layout";
 import { Dialog, useNow } from "./ui";
 
@@ -166,8 +166,6 @@ function TimerTile(props: {
   habits: Habit[];
   now: number;
   focused: boolean;
-  smaller: Rect | null;
-  larger: Rect | null;
   handleProps: ReturnType<typeof useResize>["handleProps"];
   onChange: (t: Timer) => void;
   onEdit: () => void;
@@ -182,6 +180,7 @@ function TimerTile(props: {
     // The name button is the keyboard route to the same edit panel.
     <section
       className="tile timer"
+      data-id={t.id}
       data-size={props.focused ? "full" : undefined}
       style={props.focused ? undefined : place(t)}
       aria-label={t.name}
@@ -196,28 +195,6 @@ function TimerTile(props: {
           </button>
         </h2>
         <div className="tools">
-          {!props.focused && (
-            <span className="sizers">
-              <button
-                className="icon-btn"
-                aria-label="Shrink tile"
-                title="Shrink tile"
-                disabled={!props.smaller}
-                onClick={() => props.onChange({ ...t, ...props.smaller })}
-              >
-                −
-              </button>
-              <button
-                className="icon-btn"
-                aria-label="Grow tile"
-                title={props.larger ? "Grow tile" : "No room to grow"}
-                disabled={!props.larger}
-                onClick={() => props.onChange({ ...t, ...props.larger })}
-              >
-                +
-              </button>
-            </span>
-          )}
           <button
             className="icon-btn"
             aria-label={props.focused ? "Exit focus view" : "Focus view"}
@@ -274,7 +251,6 @@ function TimerTile(props: {
       <p className="note">
         {t.mode === "countdown" ? (t.repeat ? "repeats" : "once") : habit ? `+1 ${habit.name}` : " "}
       </p>
-      {/* Pointer only. The - and + buttons do the same job without dragging. */}
       {!props.focused &&
         HANDLES.map((edges) => (
           <span
@@ -399,6 +375,9 @@ export function Timers(props: {
   timers: Timer[];
   habits: Habit[];
   focusId: string | null;
+  /** Direction the screen slid in from. */
+  turn: 1 | -1;
+  onAdd: () => void;
   onFocus: (id: string | null) => void;
   onChange: (t: Timer) => void;
   onDelete: (id: string) => void;
@@ -408,11 +387,19 @@ export function Timers(props: {
   const focused = props.timers.find((t) => t.id === props.focusId);
   const editing = props.timers.find((t) => t.id === editId);
   const { hint, handleProps } = useResize(props.timers, props.onChange);
+  // A new timer can land below the visible rows, so bring it into view.
+  const grid = useRef<HTMLElement>(null);
+  const count = useRef(props.timers.length);
+  const newest = props.timers.at(-1)?.id;
+  useEffect(() => {
+    if (props.timers.length > count.current)
+      grid.current?.querySelector(`[data-id="${newest}"]`)?.scrollIntoView({ block: "nearest" });
+    count.current = props.timers.length;
+  }, [props.timers.length, newest]);
   // Reading order, for the keyboard and for the phone's single column.
   const ordered = props.timers.toSorted((a, b) => a.row - b.row || a.col - b.col);
-  const others = (t: Timer) => props.timers.filter((x) => x.id !== t.id);
   return (
-    <main className={focused ? "grid focus" : "grid"}>
+    <main ref={grid} className={focused ? "grid focus" : "grid"} data-turn={props.turn}>
       {(focused ? [focused] : ordered).map((t) => (
         <TimerTile
           key={t.id}
@@ -420,8 +407,6 @@ export function Timers(props: {
           habits={props.habits}
           now={now}
           focused={t === focused}
-          smaller={step(t, -1, others(t))}
-          larger={step(t, 1, others(t))}
           handleProps={handleProps}
           onChange={props.onChange}
           onEdit={() => setEditId(t.id)}
@@ -429,7 +414,14 @@ export function Timers(props: {
         />
       ))}
       {hint && <div className="hint" data-blocked={hint.blocked || undefined} style={place(hint.rect)} />}
-      {props.timers.length === 0 && <p className="empty">No timers. Press + in the dock to add one.</p>}
+      {props.timers.length === 0 && (
+        <div className="blank">
+          <p>No timers on this screen yet.</p>
+          <button className="primary" onClick={props.onAdd}>
+            Add a timer
+          </button>
+        </div>
+      )}
       {editing && (
         <EditTimer
           key={editing.id}

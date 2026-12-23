@@ -26,7 +26,7 @@ After the first load, the client runs entirely on its own data and syncs changes
 - **Language:** TypeScript end to end.
 - **Toolchain:** Vite+ (`vp`) with pnpm. React for the UI.
 - **Hosting:** Vercel. Static SPA plus Vercel Functions for the API (sync, auth).
-- **Client:** local-first. All state persists in IndexedDB. It's an installable PWA with a service worker, so it works fully offline after the first load.
+- **Client:** local-first. All state persists in IndexedDB. _(Interim: only the timer page is saved so far, in `localStorage`, via `src/board.ts`.)_ It's an installable PWA with a service worker, so it works fully offline after the first load.
 - **Sync:** client changes are recorded in a local outbox and pushed asynchronously; the client pulls changes since a cursor.
   Frequency, triggers and conflict policy are **TBD** (§9).
 - **Auth:** one password stored as a Vercel env var, which grants a long-lived session cookie lasting months. The app works offline without signing in again; only sync needs a valid session.
@@ -52,7 +52,7 @@ Three pages plus a dock:
 
 - A small bar at the bottom of every page. The four icons are always visible: small when docked, larger when the pointer nears the bottom edge or an icon has keyboard focus, then small again after a short delay. Always large on touch devices.
 - Icons: **Statistics · Home · Timer · +**.
-- **+** adds an element to the current page. It's a no-op on Home in v1 and adds a new timer on the Timer page.
+- **+** adds an element to the current page. It's a no-op on Home in v1. On the Timer page it opens a menu: timer, screen, or screen copy.
 
 ## 6. Features (v1)
 
@@ -88,6 +88,14 @@ Three pages plus a dock:
 
 ### 6.2 Timer page
 
+- **Screens:** the page holds any number of titled screens, each with its own timers and layout.
+  - The title sits at the top centre. Click it to rename: Enter or clicking away saves, Esc cancels.
+  - **Previous / Next** buttons at each side show the name of the screen they lead to, and loop round at the ends. The ← → keys and a sideways swipe do the same. Marks under the title show the position and jump straight to a screen.
+  - Screens are added from **+** in the dock: empty, or as a copy of the current one with its timers reset. A new screen opens with its title ready to type.
+  - "Delete screen" appears while renaming. It also deletes the timers, so it needs a second click. The last screen can't be deleted.
+  - Changes save automatically and survive a reload, including running timers.
+  - Timers keep running while another screen is open. A green mark shows which screens have one running.
+
 - A grid of **independent timer tiles**. Several can run at once.
 - Each tile has a mode:
   - **Pomodoro:** a focus / short break / long break cycle, with a long break every 4 focus sessions. Durations are per tile (default 25/5/15). Breaks don't auto-start; tap to begin the next phase.
@@ -101,9 +109,9 @@ Three pages plus a dock:
   4. While dragging, a hint shows the resulting size and the tile itself doesn't change. Release applies it; Esc cancels.
   5. Neighbours block expansion and are never pushed. The hint stops there and turns amber.
   6. Double-clicking an edge or corner fills the empty space in that direction.
-  7. The **−/+** buttons step through the sizes that fit, as the way to resize without dragging. Phones have no resizing (single column).
+  7. There are no size buttons, and phones have no resizing (single column).
 - A **focus** button fills the page with one timer. Esc or the dock exits.
-- **+** in the dock adds a new 1×1 Pomodoro tile with default settings, in the first empty block (or a new row).
+- **+ → Timer** in the dock adds a new 1×1 Pomodoro tile with default settings, in the first empty block (or a new row).
 - **Timing is timestamp-based**, so it stays accurate across reloads, background tabs and a closed app.
 - Each phase end triggers a **notification and a sound**.
 - **Habit link:** a Pomodoro tile can optionally link to a count habit; each completed focus session adds 1 to it.
@@ -142,7 +150,10 @@ interface Habit extends Base {
 
 interface HabitLog extends Base { habitId: ID; date: string /* YYYY-MM-DD */; value: number }
 
+interface Screen extends Base { title: string }
+
 interface Timer extends Base {
+  screenId: ID;
   name: string;
   mode: "pomodoro" | "countdown";
   col: number; row: number; w: number; h: number; // position and size in grid blocks

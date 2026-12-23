@@ -19,16 +19,6 @@ export const TRIGGER = 0.5;
 /** Once taken, the edge must come back this much further to give it up, so the hint can't flicker. */
 export const HYSTERESIS = 0.1;
 
-/** Sizes that the - and + buttons step through, as [w, h]. */
-const STEPS: [number, number][] = [
-  [1, 1],
-  [2, 1],
-  [1, 2],
-  [3, 1],
-  [2, 2],
-  [3, 2],
-];
-
 export function fits(r: Rect, others: Rect[]): boolean {
   const inside =
     r.col >= 0 && r.row >= 0 && r.w >= 1 && r.h >= 1 && r.h <= MAX_H && r.col + r.w <= COLS;
@@ -92,22 +82,4 @@ export function resize(start: Rect, edges: Edges, dx: number, dy: number, others
     }
   }
   return r;
-}
-
-/** The next larger (1) or smaller (-1) size that fits around the tile, or null. */
-export function step(start: Rect, dir: 1 | -1, others: Rect[]): Rect | null {
-  const rows = Math.max(MAX_H, ...[start, ...others].map((r) => r.row + r.h));
-  const at = STEPS.findIndex(([w, h]) => w === start.w && h === start.h);
-  for (let i = at + dir; i >= 0 && i < STEPS.length; i += dir) {
-    const [w, h] = STEPS[i];
-    const options: Rect[] = [];
-    for (let up = 0; up <= Math.max(0, h - start.h); up++)
-      for (let back = 0; back <= Math.max(0, w - start.w); back++)
-        options.push({ col: start.col - back, row: start.row - up, w, h });
-    const ok = options.filter((r) => fits(r, others));
-    // Prefer space that already exists over adding a new row at the bottom.
-    const best = ok.find((r) => r.row + r.h <= rows) ?? ok[0];
-    if (best) return best;
-  }
-  return null;
 }

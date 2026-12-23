@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { firstGap, resize, snap, step } from "./layout";
+import { firstGap, resize, snap } from "./layout";
 import type { Rect } from "./layout";
 
 const at = (col: number, row: number, w = 1, h = 1): Rect => ({ col, row, w, h });
@@ -50,18 +50,7 @@ describe("resize", () => {
   });
 });
 
-describe("placement", () => {
-  test("a new timer takes the first gap", () => {
-    expect(firstGap([at(0, 0), at(1, 0), at(2, 0, 1, 2)])).toEqual(at(0, 1));
-    expect(firstGap([at(0, 0, 3, 2)])).toEqual(at(0, 2));
-  });
-  test("buttons skip sizes that don't fit", () => {
-    expect(step(at(0, 0), 1, [at(1, 0)])).toEqual(at(0, 0, 1, 2));
-    expect(step(at(2, 0), 1, [])).toEqual(at(1, 0, 2, 1));
-    expect(step(at(0, 0), -1, [])).toBeNull();
-    expect(step(at(0, 0, 3, 2), 1, [])).toBeNull();
-  });
-  test("buttons grow upwards before adding a row", () => {
-    expect(step(at(0, 1), 1, [at(1, 0), at(1, 1)])).toEqual(at(0, 0, 1, 2));
-  });
+test("a new timer takes the first gap", () => {
+  expect(firstGap([at(0, 0), at(1, 0), at(2, 0, 1, 2)])).toEqual(at(0, 1));
+  expect(firstGap([at(0, 0, 3, 2)])).toEqual(at(0, 2));
 });
